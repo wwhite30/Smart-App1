@@ -467,13 +467,25 @@
 
       // Shows the signed-in view and loads identity and results in parallel.
       // The student sees the sign-out button, then the Patient and Recent
-      // results sections fill in as each request finishes.
+      // results sections fill in as each request finishes. If sign-in returned
+      // no patient id, it shows the signed-out view with an explanation instead.
       function showSignedIn(client) {
+        describeSession(client);
+
+        // A sign-in with no patient (for example a leftover session from an
+        // earlier attempt) has nothing to show. Erase it and send the person
+        // back to sign in, with the technical summary so the cause can be seen.
+        if (!client.patient || !client.patient.id) {
+          try { sessionStorage.clear(); } catch (e) { /* nothing to clear */ }
+          showSignedOut("Your sign-in did not include a patient, so there is no record to show. " +
+            "Please sign in again and choose a patient. (" + sessionInfo + ")");
+          return;
+        }
+
         $("loading").hidden = true;
         $("signed-out").hidden = true;
         $("signed-in").hidden = false;
         $("sign-out").hidden = false;
-        describeSession(client);
         loadIdentity(client);
         loadResults(client);
       }
