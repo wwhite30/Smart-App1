@@ -138,7 +138,27 @@
       function errorDetail(err) {
         if (!err) return "unknown error";
         var msg = err.message || String(err);
-        return err.status ? "HTTP " + err.status + " - " + msg : msg;
+        var text = err.status ? "HTTP " + err.status + " - " + msg : msg;
+        return sessionInfo ? text + " [" + sessionInfo + "]" : text;
+      }
+
+      // Short summary of the current sign-in, filled in by showSignedIn() and
+      // added to error details so a failure can be traced: which server we are
+      // talking to, which patient id sign-in returned, and which permissions
+      // (scopes) the server actually granted.
+      var sessionInfo = "";
+
+      // Reads client.state (serverUrl and the token response's patient and scope)
+      // into sessionInfo. Makes no request. Shown only inside error details.
+      function describeSession(client) {
+        try {
+          var tr = (client.state && client.state.tokenResponse) || {};
+          sessionInfo = "server=" + (client.state && client.state.serverUrl) +
+            "; patient=" + (tr.patient || "none") +
+            "; granted scope=" + (tr.scope || "not reported");
+        } catch (e) {
+          sessionInfo = "";
+        }
       }
 
       // Turns a FHIR date or dateTime string into a readable date such as
@@ -453,6 +473,7 @@
         $("signed-out").hidden = true;
         $("signed-in").hidden = false;
         $("sign-out").hidden = false;
+        describeSession(client);
         loadIdentity(client);
         loadResults(client);
       }
