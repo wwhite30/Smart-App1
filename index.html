@@ -60,9 +60,8 @@
       <h2 id="signed-out-heading" style="margin-top:0">You are signed out</h2>
       <p id="signed-out-message" class="message">Sign in to see your record.</p>
       <ul class="links">
-        <li><a class="button" href="launch.html">Sign in</a></li>
-        <!-- TODO: point this at your existing health-check page or URL. -->
-        <li><a class="button" href="health.html">Health check</a></li>
+        <li><a class="button" href="./launch.html">Sign in</a></li>
+        <li><a class="button" href="./health.html">Health check</a></li>
       </ul>
     </section>
 
@@ -110,7 +109,7 @@
       // Shows one plain sentence in an element. Reads nothing from the server.
       // The student sees a short message; errors get a bold "Problem:" label so
       // they are not shown by color alone.
-      function showMessage(el, text, isError) {
+      function showMessage(el, text, isError, detail) {
         clear(el);
         var p = document.createElement("p");
         p.className = "message" + (isError ? " error" : "");
@@ -123,7 +122,23 @@
           p.setAttribute("role", "status");
         }
         p.appendChild(document.createTextNode(text));
+        if (detail) {
+          // Technical reason, in small text under the plain-language sentence.
+          var d = document.createElement("span");
+          d.className = "note";
+          d.textContent = "Details: " + detail;
+          p.appendChild(d);
+        }
         el.appendChild(p);
+      }
+
+      // Turns a caught error into one short line of technical detail, e.g. an
+      // HTTP status or message, for showing under an error. Reads err.message
+      // and, for failed server calls, err.status.
+      function errorDetail(err) {
+        if (!err) return "unknown error";
+        var msg = err.message || String(err);
+        return err.status ? "HTTP " + err.status + " - " + msg : msg;
       }
 
       // Turns a FHIR date or dateTime string into a readable date such as
@@ -316,7 +331,7 @@
           box.appendChild(dl);
         }).catch(function (err) {
           console.error(err);
-          showMessage(box, "We couldn't load your patient details right now. Please try again in a moment.", true);
+          showMessage(box, "We couldn't load your patient details right now. Please try again in a moment.", true, errorDetail(err));
         });
       }
 
@@ -326,6 +341,11 @@
       // valueQuantity (and component for blood pressure), effectiveDateTime or
       // issued. Returns a list of Observation resources.
       function searchObservations(client) {
+        // No patient id means sign-in did not return a patient. Stop here
+        // rather than search with a blank id, which would look like "no results".
+        if (!client.patient || !client.patient.id) {
+          return Promise.reject(new Error("Sign-in did not return a patient. Try signing in again and choose a patient."));
+        }
         var codes = [CODE.height, CODE.bpPanel, CODE.systolic, CODE.diastolic, CODE.hdl, CODE.ldl]
           .map(function (c) { return encodeURIComponent(LOINC + "|" + c); })
           .join(",");
@@ -409,7 +429,7 @@
       function loadResults(client) {
         return searchObservations(client).then(renderResults).catch(function (err) {
           console.error(err);
-          showMessage($("results"), "We couldn't load your recent results right now. Please try again in a moment.", true);
+          showMessage($("results"), "We couldn't load your recent results right now. Please try again in a moment.", true, errorDetail(err));
         });
       }
 
